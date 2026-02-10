@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>LoL Surrender Voting</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="app">
+
+  <header class="header">
+    <h1 class="title">LoL Surrender Voting</h1>
+    <div class="surrender-box">
+  <div class="surrender-label">Surrender</div>
+
+  <div class="slots">
+    {% for i in range(1,6) %}
+      <div class="slot
+        {% if i <= yes %} yes
+        {% elif i <= yes + no %} no
+        {% endif %}
+      "></div>
+    {% endfor %}
+  </div>
+
+  <div class="progress-text">
+    YES: {{ yes }} | NO: {{ no }}
+  </div>
+</div>
+
+    <button class="btn-reset" onclick="resetVote()">Reset</button>
+  </header>
+
+  <section class="players" id="players"></section>
+
+  <section class="result">
+    <h2>
+      {% if finished == 'passed' %}
+        Surrender passed (YES {{ yes }} / NO {{ no }})
+      {% elif finished == 'failed' %}
+        SURRENDER FAILED
+      {% endif %}
+    </h2>
+  </section>
+
+
+</div>
+
+
+<script>
+const activeVote = {{ 'true' if active else 'false' }};
+const finished = {{ 'true' if finished else 'false' }};
+const afkPlayers = new Set({{ afk_players|tojson }});
+
+
+function render() {
+    const container = document.getElementById("players");
+    container.innerHTML = "";
+
+    for (let i = 1; i <= 5; i++) {
+        const card = document.createElement("div");
+        card.className = "player-card";
+        card.id = "p" + i;
+
+        let inner = `<p>Player ${i}</p>`;
+
+        if (afkPlayers.has(String(i))) {
+            card.classList.add("afk");
+            inner += "<p>AFK</p>";
+        }
+
+       
+        if (!afkPlayers.has(String(i))) {
+            if (finished) {
+                inner += `<button disabled>YES</button> <button disabled>NO</button>`;
+            } else if (activeVote) {
+                inner += `<button onclick="vote(${i},'yes')">YES</button>
+                          <button onclick="vote(${i},'no')">NO</button>`;
+            } else {
+                inner += `<button onclick="afk(${i})">Go AFK</button><br><br>
+                          <button onclick="start(${i})">Start Surrender</button>`;
+            }
+        }
+
+        card.innerHTML = inner;
+        container.appendChild(card);
+    }
+}
+
+function afk(p) {
+    fetch("/mark_afk", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({player:p})
+    }).then(()=>location.reload());
+}
+
+function start(p) {
+    fetch("/start_vote", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({player:p})
+    }).then(r=>r.json())
+      .then(d=>{ 
+          if(d.error){alert(d.error); return;}
+          location.reload();
+      });
+}
+
+function vote(p,v) {
+    fetch("/vote", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({player:p,vote:v})
+    }).then(r=>r.json())
+      .then(d=>{
+          if(d.error){alert(d.error); return;}
+          location.reload();
+      });
+}
+
+function resetVote() {
+    fetch("/reset",{method:"POST"}).then(()=>location.reload());
+}
+
+render();
+</script>
+
+</body>
+</html>
